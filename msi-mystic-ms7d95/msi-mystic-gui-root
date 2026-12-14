@@ -1,5 +1,0 @@
-#!/usr/bin/env bash
-# Helper root para el lanzador grafico. Delega al lanzador principal.
-set -euo pipefail
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-exec "$DIR/msi-mystic" --gui "$@"
