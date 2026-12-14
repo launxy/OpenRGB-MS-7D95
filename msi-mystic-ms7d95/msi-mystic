@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# Lanzador CLI/GUI. Usa el venv si existe, si no python3 del sistema.
+# El GUI necesita root (/dev/port) + acceso al display Wayland/X11 del usuario.
+set -euo pipefail
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -x "$DIR/.venv/bin/python" ]]; then
+  PY="$DIR/.venv/bin/python"
+else
+  PY="python3"
+fi
+export PYTHONPATH="$DIR:${PYTHONPATH:-}"
+
+reconstruir_entorno_grafico() {
+  local uid="${PKEXEC_UID:-${SUDO_UID:-}}"
+  if [[ -z "$uid" ]]; then
+    if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
+      uid="$(id -u)"
+    elif [[ -d /run/user/1000 ]]; then
+      uid="1000"
+    else
+      uid="0"
+    fi
+  fi
+
+  local user_home=""
+  if command -v getent >/dev/null 2>&1; then
+    user_home="$(getent passwd "$uid" | cut -d: -f6 || true)"
+  fi
+  if [[ -n "$user_home" && -d "$user_home" ]]; then
+    export MSI_MYSTIC_CONFIG_DIR="$user_home/.config/msi-mystic"
+  fi
+
+  # No pisar XDG_RUNTIME_DIR con /run/user/0 cuando somos root via pkexec/sudo
+  if [[ -z "${XDG_RUNTIME_DIR:-}" || "$XDG_RUNTIME_DIR" == "/run/user/0" || ! -d "$XDG_RUNTIME_DIR" ]]; then
+    if [[ -d "/run/user/$uid" ]]; then
+      export XDG_RUNTIME_DIR="/run/user/$uid"
+    fi
+  fi
+
+  # Detectar socket Wayland activo si pkexec/sudo lo borro
+  if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
+    if [[ -z "${WAYLAND_DISPLAY:-}" || ! -S "$XDG_RUNTIME_DIR/${WAYLAND_DISPLAY}" ]]; then
+      local sock=""
+      for sock in "$XDG_RUNTIME_DIR"/wayland-[0-9]*; do
+        [[ -S "$sock" ]] || continue
+        export WAYLAND_DISPLAY="$(basename "$sock")"
+        break
+      done
+    fi
+  fi
+
+  # Detectar display X11 / XWayland si existe
+  if [[ -z "${DISPLAY:-}" ]]; then
+    local xs=""
+    for xs in /tmp/.X11-unix/X*; do
+      [[ -S "$xs" ]] || continue
+      export DISPLAY=":$(basename "$xs" | sed 's/^X//')"
+      break
+    done
+  fi
+
+  if [[ -z "${XAUTHORITY:-}" ]]; then
+    if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
+      local xa=""
+      for xa in "$XDG_RUNTIME_DIR"/xauth_*; do
+        [[ -f "$xa" ]] || continue
+        export XAUTHORITY="$xa"
+        break
+      done
+    fi
+    if [[ -z "${XAUTHORITY:-}" && -n "$user_home" && -f "$user_home/.Xauthority" ]]; then
+      export XAUTHORITY="$user_home/.Xauthority"
+    fi
+  fi
+
+  if [[ -n "${WAYLAND_DISPLAY:-}" && -n "${XDG_RUNTIME_DIR:-}" && -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]]; then
+    export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland;xcb}"
+  elif [[ -n "${DISPLAY:-}" ]]; then
+    export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
+  fi
+}
+
+lanzar_gui_root() {
+  reconstruir_entorno_grafico
+  exec "$PY" -m msi_mystic.gui "$@"
+}
+
+if [[ "${1:-}" == "--gui" ]]; then
+  shift
+  reconstruir_entorno_grafico
+
+  # Permitir abrir en modo simulacion sin elevar
+  for arg in "$@"; do
+    if [[ "$arg" == "--modo-simulacion" ]]; then
+      exec "$PY" -m msi_mystic.gui "$@"
+    fi
+  done
+
+  if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
+    if command -v pkexec >/dev/null 2>&1 \
+       && { [[ -n "${WAYLAND_DISPLAY:-}" || -n "${DISPLAY:-}" ]]; }; then
+      exec pkexec --user root "$DIR/msi-mystic" --gui "$@"
+    elif [[ -t 1 ]] && command -v sudo >/dev/null 2>&1; then
+      exec sudo \
+        WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" \
+        XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" \
+        DISPLAY="${DISPLAY:-}" \
+        XAUTHORITY="${XAUTHORITY:-}" \
+        QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland;xcb}" \
+        PYTHONPATH="$PYTHONPATH" \
+        "$PY" -m msi_mystic.gui "$@"
+    else
+      echo "AVISO: no se pudo obtener root (sin terminal ni polkit)." >&2
+      echo "       El GUI se abrira en modo simulacion (no controla el hardware)." >&2
+      exec "$PY" -m msi_mystic.gui --modo-simulacion "$@"
+    fi
+  fi
+
+  lanzar_gui_root "$@"
+fi
+
+exec "$PY" -m msi_mystic "$@"
