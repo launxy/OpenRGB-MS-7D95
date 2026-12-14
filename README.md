@@ -1,9 +1,7 @@
 <div align="center">
-  <img src="msi-mystic-ms7d95/icons/msi-mystic.svg" width="128" alt="MSI Mystic icon" />
-  <h1>OpenRGB-MS-7D95</h1>
-  <h3>MSI Mystic Light on Linux — PRO B550M-P GEN3 (MS-7D95)</h3>
+  <img src="icons/msi-mystic.svg" width="128" alt="MSI Mystic icon" />
+  <h1>MSI Mystic Light on Linux — PRO B550M-P GEN3 (MS-7D95)</h1>
 </div>
-
 
 App to control the Mystic Light colors of the **MSI PRO B550M-P GEN3 (MS-7D95)**
 motherboard on Linux (developed and tested on CachyOS), talking directly to
@@ -16,18 +14,19 @@ not detect this board (the why, with evidence, further below).
   The hardware gives 4 bits per channel (16 levels per color, 4096 colors).
 - **Hardware smooth pulsing and blinking** (`--pulse`, `--blink 1-6`,
   `--duracion 0-511`) and per-channel inversion (`--invert r,g,b`).
-- **6 custom colors**: slots stored in `~/.config/msi-mystic/colores.json`
+- **7 custom colors**: slots stored in `~/.config/msi-mystic/colores.json`
   that persist across sessions. Click an empty slot = save the current color;
   click a filled one = load it; right-click = delete it.
 - **Software effects** (the hardware can't do more): `rainbow` and
   `breathing`, rewriting the color ~30 times/s until Ctrl+C.
 - **Full CLI**: `detect | set | off | rainbow | breathing`, with a `--dry-run`
   mode that simulates a NCT6797 without touching hardware or needing root.
-- **Pure-black Qt6 GUI with green accent**: large preview, HEX field,
-  RGB sliders, presets, threaded rainbow, collapsible advanced panel
-  (pulse/blink/duration/port/inverts) and collapsible log.
-  Without root it warns and relaunches via pkexec while keeping the
-  Wayland display.
+- **Modern light/dark Qt6 GUI**: large preview, HEX field, hue and brightness
+  sliders, zone/effect pills, saved colors, presets, threaded rainbow, and a
+  collapsible advanced panel (pulse/blink/duration/port/inverts) plus log.
+  The theme toggle is in the footer and the choice persists in
+  `~/.config/msi-mystic/tema.json`. Without root it warns and relaunches via
+  pkexec while keeping the Wayland display.
 - **Desktop launcher** (own RGB bulb icon, validated) and a **`--user`
   systemd service** to restore your color at boot.
 
@@ -108,5 +107,3 @@ install.sh                 installer (pacman/apt/dnf, venv, icon, launcher)
 Only bank `0x12` and bit `0x10` of `0x09/0x2C` are ever written, same as
 OpenRGB/msi-rgb. Still: confirm `detect --verbose` first, don't run two RGB
 programs at once, and if anything looks odd, power off and unplug for 30 s.
-
-
