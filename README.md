@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="icons/msi-mystic.svg" width="128" alt="MSI Mystic icon" />
+  <img src="icons/icon.png" width="128" alt="MSI Mystic icon" />
   <h1>MSI Mystic Light on Linux — PRO B550M-P GEN3 (MS-7D95)</h1>
 </div>
 
